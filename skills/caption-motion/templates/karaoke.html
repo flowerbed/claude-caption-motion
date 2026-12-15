@@ -1,0 +1,78 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- karaoke: a colour fill sweeps left-to-right through each word as it is spoken. -->
+<style>
+  :root { --bg: radial-gradient(120% 80% at 70% 15%, #2d3b52 0%, #161b28 55%, #0a0c12 100%); --text: #ffffff; --accent: #3DE7FF; --stroke: rgba(0,0,0,0.85); }
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: var(--bg); background-size: cover; background-position: center; }
+  .chunk { display: none; will-change: transform, opacity, filter; }
+  .inner { text-align: center; white-space: nowrap; line-height: 1.12; }
+  .line { display: block; }
+  .w { position: relative; margin: 0 0.14em; }
+  .w span {
+    font-family: var(--font, Inter, "SF Pro Display", -apple-system, "Helvetica Neue", Arial, sans-serif);
+    font-weight: 800; letter-spacing: -0.015em;
+    -webkit-text-stroke: 0.12em var(--stroke); paint-order: stroke fill;
+  }
+  .w .base { color: var(--text); text-shadow: 0 0.05em 0.18em rgba(0,0,0,0.5); }
+  .w .fill { position: absolute; left: 0; top: 0; color: var(--accent); }
+</style>
+<script src="mg.js"></script>
+<script src="captions-core.js"></script>
+</head>
+<body>
+<script>
+const spec = mg.spec();
+mg.applyTheme({});
+if (spec.font) document.documentElement.style.setProperty('--font', spec.font);
+if (spec.uppercase) document.head.insertAdjacentHTML('beforeend', '<style>.w span{text-transform:uppercase}</style>');
+if (spec.background && !spec.alpha) document.documentElement.style.setProperty('--bg', spec.background);
+if (spec.backgroundImage && !spec.alpha) document.documentElement.style.setProperty('--bg', `center/cover no-repeat url("${new URL(spec.backgroundImage, spec.specDir || location.href).href}")`);
+const colors = spec.colors || null;
+
+let ctx;
+window.MG = {
+  ready: (async () => {
+    await CaptionCore.loadFonts('Inter');
+    ctx = CaptionCore.setup({
+      template: 'karaoke',
+      defaults: { fontSize: 86, maxWidth: 0.88, lead: 0.12, linger: 0.5, v: { y: 0.68 }, h: { y: 0.8, fontSize: 74 } },
+      makeWord: (el, w) => {
+        el.innerHTML = '<span class="base"></span><span class="fill"></span>';
+        el.children[0].textContent = w.word; el.children[1].textContent = w.word;
+      },
+    });
+    CaptionCore.fit(ctx);
+    window.MG.duration = ctx.duration;
+  })(),
+  duration: 5,
+  seek(t) {
+    for (const c of ctx.chunks) {
+      const st = CaptionCore.chunkState(c, t, 0.32, 0.22);
+      if (!st.visible) { c.wrap.style.display = 'none'; continue; }
+      c.wrap.style.display = 'block';
+      const pin = mg.ease.outCubic(st.inP), pout = mg.ease.inCubic(st.outP);
+      const y = (1 - pin) * 0.45 - pout * 0.3;
+      c.wrap.style.transform = `translate(-50%, -50%) translateY(${y}em) scale(${(0.94 + 0.06 * pin) * c.fit})`;
+      c.wrap.style.opacity = pin * (1 - pout);
+      const blur = (1 - pin) * 10 + pout * 6;
+      c.wrap.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : 'none';
+      const accent = colors ? colors[c.index % colors.length] : null;
+      for (const wi of c.words) {
+        const w = ctx.words[wi], el = c.els[wi];
+        // fill sweeps across the word over its spoken duration (gentle ease so it reads as speech)
+        const p = mg.ease.inOutQuad(mg.clamp((t - w.start) / Math.max(0.08, w.end - w.start)));
+        const fill = el.children[1];
+        fill.style.clipPath = `inset(-0.3em ${((1 - p) * 100).toFixed(2)}% -0.3em -0.2em)`;
+        if (accent) fill.style.color = accent;
+        // tiny lift while the word is being sung
+        const on = t >= w.start && t < w.activeEnd ? mg.prog(t, w.start, 0.12) : Math.max(0, 1 - mg.prog(t, w.activeEnd, 0.15));
+        el.style.transform = `translateY(${-0.05 * on}em) scale(${1 + 0.04 * on})`;
+      }
+    }
+  },
+};
+</script>
+</body>
+</html>

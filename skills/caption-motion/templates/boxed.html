@@ -1,0 +1,97 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- boxed: a rounded highlight box slides from word to word behind the active word. -->
+<style>
+  :root { --bg: radial-gradient(120% 90% at 25% 10%, #3b2f5c 0%, #1a1628 55%, #0b0a12 100%); --text: #ffffff; --accent: #7B5CFF; --activeText: #ffffff; }
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: var(--bg); background-size: cover; background-position: center; }
+  .chunk { display: none; will-change: transform, opacity; }
+  .inner { text-align: center; white-space: nowrap; line-height: 1.22; }
+  .line { display: block; }
+  .w {
+    position: relative; z-index: 2; margin: 0 0.02em; padding: 0 0.15em;
+    font-family: var(--font, "Montserrat", Inter, "SF Pro Display", -apple-system, "Helvetica Neue", Arial, sans-serif);
+    font-weight: 800; text-transform: uppercase; letter-spacing: -0.005em; color: var(--text);
+    text-shadow: 0 0.04em 0.02em rgba(0,0,0,0.45), 0 0.06em 0.3em rgba(0,0,0,0.45);
+  }
+  .box {
+    position: absolute; z-index: 1; left: 0; top: 0; border-radius: 0.2em; background: var(--accent);
+    box-shadow: 0 0.08em 0.3em rgba(0,0,0,0.35), inset 0 -0.06em 0 rgba(0,0,0,0.18), inset 0 0.04em 0 rgba(255,255,255,0.22);
+  }
+</style>
+<script src="mg.js"></script>
+<script src="captions-core.js"></script>
+</head>
+<body>
+<script>
+const spec = mg.spec();
+const theme = mg.applyTheme({});
+if (spec.font) document.documentElement.style.setProperty('--font', spec.font);
+if (spec.uppercase === false) document.head.insertAdjacentHTML('beforeend', '<style>.w{text-transform:none}</style>');
+if (spec.background && !spec.alpha) document.documentElement.style.setProperty('--bg', spec.background);
+if (spec.backgroundImage && !spec.alpha) document.documentElement.style.setProperty('--bg', `center/cover no-repeat url("${new URL(spec.backgroundImage, spec.specDir || location.href).href}")`);
+const colors = spec.colors || null;
+
+let ctx;
+const SLIDE = 0.16; // seconds for the box to glide to the next word
+window.MG = {
+  ready: (async () => {
+    await CaptionCore.loadFonts('Montserrat');
+    ctx = CaptionCore.setup({
+      template: 'boxed',
+      defaults: { fontSize: 92, maxWidth: 0.88, lead: 0.08, linger: 0.45, v: { y: 0.66 }, h: { y: 0.8, fontSize: 80 } },
+      makeWord: (el, w) => { el.textContent = w.word; },
+    });
+    ctx.chunks.forEach(c => { const b = document.createElement('div'); b.className = 'box'; c.inner.prepend(b); c.box = b; });
+    CaptionCore.fit(ctx);
+    window.MG.duration = ctx.duration;
+  })(),
+  duration: 5,
+  seek(t) {
+    for (const c of ctx.chunks) {
+      const st = CaptionCore.chunkState(c, t, 0.28, 0.16);
+      if (!st.visible) { c.wrap.style.display = 'none'; continue; }
+      c.wrap.style.display = 'block';
+      const pin = mg.ease.outBack(st.inP), pout = mg.ease.inCubic(st.outP);
+      c.wrap.style.transform = `translate(-50%, -50%) translateY(${(1 - mg.ease.outCubic(st.inP)) * 0.35}em) scale(${(0.86 + 0.14 * pin) * (1 - 0.06 * pout) * c.fit})`;
+      c.wrap.style.opacity = mg.clamp(st.inP * 3) * (1 - pout);
+
+      // which word does the box sit on, and where was it before?
+      let cur = -1, prev = -1;
+      c.words.forEach((wi, k) => { if (t >= ctx.words[wi].start) { prev = cur; cur = k; } });
+      const box = c.box;
+      if (cur < 0) { box.style.opacity = 0; } else {
+        const wi = c.words[cur], w = ctx.words[wi];
+        const B = c.boxes[wi];
+        const p = mg.ease.outCubic(mg.clamp((t - w.start) / SLIDE));
+        let x = B.x, y = B.y, bw = B.w, bh = B.h;
+        if (prev >= 0) {
+          const A = c.boxes[c.words[prev]];
+          x = mg.lerp(A.x, B.x, p); y = mg.lerp(A.y, B.y, p); bw = mg.lerp(A.w, B.w, p); bh = mg.lerp(A.h, B.h, p);
+        }
+        // squash-and-stretch: a touch wider mid-slide, a small pop when it lands
+        const stretch = prev >= 0 ? Math.sin(Math.PI * p) * 0.06 : 0;
+        const land = prev >= 0 ? 1 + 0.06 * Math.sin(Math.PI * mg.clamp((t - w.start - SLIDE * 0.6) / 0.18)) : mg.ease.outBack(mg.clamp((t - w.start) / 0.22));
+        const padY = 0.02 * ctx.fontSize;
+        box.style.width = bw + 'px'; box.style.height = (bh - padY * 2) + 'px';
+        box.style.transform = `translate(${x}px, ${y + padY}px) scale(${land * (1 + stretch)}, ${land * (1 - stretch * 0.6)})`;
+        box.style.transformOrigin = '50% 50%';
+        box.style.opacity = 1;
+        // after the final word of the chunk the box fades back so the line reads as a whole
+        const lastW = ctx.words[c.words[c.words.length - 1]];
+        box.style.opacity = cur === c.words.length - 1 && t > lastW.activeEnd ? 1 - mg.prog(t, lastW.activeEnd, 0.2) : 1;
+        if (colors) box.style.background = colors[c.index % colors.length];
+      }
+      c.words.forEach((wi, k) => {
+        const el = c.els[wi], w = ctx.words[wi];
+        const on = k === cur ? mg.prog(t, w.start, 0.12) : 0;
+        el.style.transform = `scale(${1 + 0.04 * on})`;
+        el.style.color = on > 0.5 ? (theme.activeText || '#fff') : '';
+      });
+    }
+  },
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- minimal: clean sentence-case subtitles with a soft fade. Built for long-form. -->
+<style>
+  :root { --bg: linear-gradient(160deg, #2b3440 0%, #171c23 60%, #0e1116 100%); --text: #ffffff; --dim: 0.62; --backdrop: rgba(10,12,16,0.55); }
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: var(--bg); background-size: cover; background-position: center; }
+  .chunk { display: none; will-change: transform, opacity; }
+  .inner { text-align: center; white-space: nowrap; line-height: 1.28; }
+  .inner.backdrop { background: var(--backdrop); padding: 0.28em 0.7em 0.34em; border-radius: 0.4em; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  .line { display: block; }
+  .w {
+    font-family: var(--font, Inter, "SF Pro Display", -apple-system, "Helvetica Neue", Arial, sans-serif);
+    font-weight: 600; letter-spacing: -0.01em; color: var(--text); margin: 0 0.12em;
+    text-shadow: 0 0.03em 0.08em rgba(0,0,0,0.55), 0 0.05em 0.4em rgba(0,0,0,0.35);
+  }
+  .inner.backdrop .w { text-shadow: none; }
+</style>
+<script src="mg.js"></script>
+<script src="captions-core.js"></script>
+</head>
+<body>
+<script>
+const spec = mg.spec();
+mg.applyTheme({});
+if (spec.font) document.documentElement.style.setProperty('--font', spec.font);
+if (spec.uppercase) document.head.insertAdjacentHTML('beforeend', '<style>.w{text-transform:uppercase}</style>');
+if (spec.background && !spec.alpha) document.documentElement.style.setProperty('--bg', spec.background);
+if (spec.backgroundImage && !spec.alpha) document.documentElement.style.setProperty('--bg', `center/cover no-repeat url("${new URL(spec.backgroundImage, spec.specDir || location.href).href}")`);
+const progressive = spec.progressive !== false; // upcoming words slightly dimmer, brighten as spoken
+
+let ctx;
+window.MG = {
+  ready: (async () => {
+    await CaptionCore.loadFonts('Inter');
+    ctx = CaptionCore.setup({
+      template: 'minimal',
+      defaults: { fontSize: 56, maxWidth: 0.84, lead: 0.1, linger: 0.6, v: { y: 0.78, fontSize: 54 }, h: { y: 0.86, fontSize: 50 } },
+      makeWord: (el, w) => { el.textContent = w.word; },
+    });
+    if (spec.backdrop) ctx.chunks.forEach(c => c.inner.classList.add('backdrop'));
+    CaptionCore.fit(ctx);
+    window.MG.duration = ctx.duration;
+  })(),
+  duration: 5,
+  seek(t) {
+    const dim = Number(getComputedStyle(document.documentElement).getPropertyValue('--dim')) || 0.62;
+    for (const c of ctx.chunks) {
+      const st = CaptionCore.chunkState(c, t, 0.3, 0.25);
+      if (!st.visible) { c.wrap.style.display = 'none'; continue; }
+      c.wrap.style.display = 'block';
+      // when one subtitle replaces another, cross-fade quickly; otherwise a soft rise + fade
+      const pin = mg.ease.outCubic(st.inP), pout = mg.ease.inOutQuad(st.outP);
+      c.wrap.style.transform = `translate(-50%, -50%) translateY(${(1 - pin) * 0.3}em) scale(${c.fit})`;
+      c.wrap.style.opacity = pin * (1 - pout);
+      for (const wi of c.words) {
+        const w = ctx.words[wi];
+        c.els[wi].style.opacity = progressive ? dim + (1 - dim) * mg.prog(t, w.start - 0.02, 0.18, 'outQuad') : 1;
+      }
+    }
+  },
+};
+</script>
+</body>
+</html>

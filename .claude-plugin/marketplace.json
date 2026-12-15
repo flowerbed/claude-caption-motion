@@ -1,0 +1,7 @@
+{
+  "name": "claude-caption-motion",
+  "owner": { "name": "AI Samson" },
+  "plugins": [
+    { "name": "caption-motion", "source": "./", "description": "Animated word-by-word captions (pop, karaoke, boxed, minimal) rendered as alpha overlays or burned onto video." }
+  ]
+}

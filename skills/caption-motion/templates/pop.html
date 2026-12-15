@@ -1,0 +1,86 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- pop: big bold uppercase short-form captions. Active word springs up and turns the accent colour. -->
+<style>
+  :root { --bg: radial-gradient(120% 80% at 30% 20%, #3a3f58 0%, #1b1d2a 55%, #0d0e14 100%); --text: #ffffff; --accent: #FFE14D; --stroke: #000000; }
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: var(--bg); background-size: cover; background-position: center; }
+  .chunk { display: none; will-change: transform, opacity; filter: drop-shadow(0 0.06em 0.12em rgba(0,0,0,0.55)); }
+  .inner { text-align: center; white-space: nowrap; line-height: 1.02; }
+  .line { display: block; }
+  .w {
+    font-family: var(--font, "Montserrat", Inter, "SF Pro Display", -apple-system, "Helvetica Neue", Arial, sans-serif);
+    font-weight: 900; text-transform: uppercase; letter-spacing: -0.01em;
+    color: var(--text); margin: 0 0.2em; transform-origin: 50% 60%;
+    -webkit-text-stroke: 0.17em var(--stroke); paint-order: stroke fill;
+  }
+</style>
+<script src="mg.js"></script>
+<script src="captions-core.js"></script>
+</head>
+<body>
+<script>
+const spec = mg.spec();
+const theme = mg.applyTheme({});
+if (spec.font) document.documentElement.style.setProperty('--font', spec.font);
+if (spec.uppercase === false) document.head.insertAdjacentHTML('beforeend', '<style>.w{text-transform:none}</style>');
+if (spec.background && !spec.alpha) document.documentElement.style.setProperty('--bg', spec.background);
+if (spec.backgroundImage && !spec.alpha) document.documentElement.style.setProperty('--bg', `center/cover no-repeat url("${new URL(spec.backgroundImage, spec.specDir || location.href).href}")`);
+
+let ctx;
+const colors = spec.colors || [theme.accent || getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#FFE14D'];
+const white = theme.text || '#ffffff';
+const hex = c => { const m = c.replace('#', ''); const n = parseInt(m.length === 3 ? m.split('').map(x => x + x).join('') : m, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const mix = (a, b, p) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * p)).join(',')})`; };
+
+window.MG = {
+  ready: (async () => {
+    await CaptionCore.loadFonts('Montserrat');
+    ctx = CaptionCore.setup({
+      template: 'pop',
+      defaults: { fontSize: 104, maxWidth: 0.8, lead: 0.04, linger: 0.4, v: { y: 0.64 }, h: { y: 0.76, fontSize: 92 } },
+      makeWord: (el, w) => { el.textContent = w.word; },
+    });
+    CaptionCore.fit(ctx);
+    window.MG.duration = ctx.duration;
+  })(),
+  duration: 5,
+  seek(t) {
+    const reveal = spec.reveal || 'chunk'; // 'chunk' = whole chunk visible, 'word' = words pop on as spoken
+    for (const c of ctx.chunks) {
+      const st = CaptionCore.chunkState(c, t, 0.26, 0.12);
+      if (!st.visible) { c.wrap.style.display = 'none'; continue; }
+      c.wrap.style.display = 'block';
+      // entry: punchy scale-up with overshoot, slight lift; exit: quick shrink + fade
+      const sIn = 0.55 + 0.45 * mg.ease.outBack(st.inP);
+      const sOut = 1 - 0.12 * mg.ease.inCubic(st.outP);
+      const op = mg.clamp(st.inP * 4) * (1 - mg.ease.inQuad(st.outP));
+      const y = (1 - mg.ease.outCubic(st.inP)) * 0.25;
+      c.wrap.style.transform = `translate(-50%, -50%) translateY(${y}em) scale(${sIn * sOut * c.fit})`;
+      c.wrap.style.opacity = op;
+      const accent = colors[c.index % colors.length];
+      for (const wi of c.words) {
+        const w = ctx.words[wi], el = c.els[wi], ws = CaptionCore.wordState(w, t);
+        // active amount: springs in at word start, eases out after
+        let a = 0;
+        if (ws.active) a = mg.clamp(mg.spring(t, w.start, 22, 11), 0, 1.25);
+        else if (ws.past) a = 1 - mg.prog(t, w.activeEnd, 0.12, 'outCubic');
+        const grow = Math.min(0.14, 0.3 * ctx.fontSize / c.boxes[wi].w); const scale = 1 + grow * a;
+        let wop = 1, wy = -0.04 * a, ws2 = 1;
+        if (reveal === 'word') {
+          const p = mg.prog(t, w.start - 0.03, 0.16, 'outBack');
+          wop = mg.clamp((t - w.start + 0.03) / 0.06); ws2 = 0.4 + 0.6 * p;
+        }
+        el.style.transform = `translateY(${wy}em) scale(${scale * ws2}) rotate(${-2.2 * Math.min(a, 1) * (wi % 2 ? -1 : 1)}deg)`;
+        el.style.color = mix(white, accent, mg.clamp(a));
+        el.style.opacity = wop;
+        el.style.zIndex = a > 0.01 ? 2 : 1;
+        el.style.position = 'relative';
+      }
+    }
+  },
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+1
+00:00:00,200 --> 00:00:02,600
+Welcome back to the channel.
+
+2
+00:00:02,900 --> 00:00:06,400
+Today we're breaking down how editors build captions
+that actually keep people watching.
+
+3
+00:00:06,700 --> 00:00:09,200
+And you can do it in about five minutes.

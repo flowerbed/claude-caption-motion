@@ -1,0 +1,63 @@
+{
+  "template": "minimal",
+  "width": 1920,
+  "height": 1080,
+  "backdrop": true,
+  "words": [
+    {"word":"Welcome","start":0.2,"end":0.789},
+    {"word":"back","start":0.826,"end":1.218},
+    {"word":"to","start":1.243,"end":1.505},
+    {"word":"the","start":1.522,"end":1.849},
+    {"word":"channel.","start":1.87,"end":2.556},
+    {"word":"Today","start":2.9,"end":3.127},
+    {"word":"we're","start":3.141,"end":3.336},
+    {"word":"breaking","start":3.348,"end":3.672},
+    {"word":"down","start":3.693,"end":3.888},
+    {"word":"how","start":3.9,"end":4.062},
+    {"word":"editors","start":4.072,"end":4.364},
+    {"word":"build","start":4.383,"end":4.61},
+    {"word":"captions","start":4.624,"end":4.948},
+    {"word":"that","start":4.969,"end":5.163},
+    {"word":"actually","start":5.176,"end":5.5},
+    {"word":"keep","start":5.521,"end":5.715},
+    {"word":"people","start":5.728,"end":5.987},
+    {"word":"watching.","start":6.003,"end":6.376},
+    {"word":"And","start":6.7,"end":6.933},
+    {"word":"you","start":6.948,"end":7.18},
+    {"word":"can","start":7.195,"end":7.428},
+    {"word":"do","start":7.443,"end":7.629},
+    {"word":"it","start":7.641,"end":7.827},
+    {"word":"in","start":7.839,"end":8.025},
+    {"word":"about","start":8.037,"end":8.362},
+    {"word":"five","start":8.383,"end":8.662},
+    {"word":"minutes.","start":8.68,"end":9.169}
+  ],
+  "chunks": [
+    {
+      "words": [0,1,2,3,4],
+      "lines": [
+        [0,1,2,3,4]
+      ]
+    },
+    {
+      "words": [5,6,7,8,9,10,11],
+      "lines": [
+        [5,6,7],
+        [8,9,10,11]
+      ]
+    },
+    {
+      "words": [12,13,14,15,16,17],
+      "lines": [
+        [12,13,14],
+        [15,16,17]
+      ]
+    },
+    {
+      "words": [18,19,20,21,22,23,24,25,26],
+      "lines": [
+        [18,19,20,21,22,23,24,25,26]
+      ]
+    }
+  ]
+}

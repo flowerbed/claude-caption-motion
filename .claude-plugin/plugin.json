@@ -1,0 +1,8 @@
+{
+  "name": "caption-motion",
+  "version": "1.0.0",
+  "description": "Short-form style animated captions (word-by-word, active-word highlight) from word timestamps, SRT or Whisper JSON. Renders transparent overlays or burns them onto your video.",
+  "author": { "name": "AI Samson" },
+  "license": "MIT",
+  "keywords": ["captions", "subtitles", "karaoke", "tiktok", "reels", "shorts", "whisper", "srt", "motion-graphics", "video"]
+}
